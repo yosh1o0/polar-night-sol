@@ -26,6 +26,7 @@ interface Track {
 }
 
 const tracks = new Map<string, Track>();
+const cooldownUntil = new Map<string, number>();
 let barsSeen = 0;
 let buysPending = false;
 let fillsSeen = 0;
@@ -122,6 +123,7 @@ export async function run(): Promise<void> {
           });
           t.entryPrice = null;
           t.heldBars = 0;
+          cooldownUntil.set(symbol, barsSeen + 8); // no instant re-entry churn
         }
       }
       if (sells.length > 0) {
@@ -139,7 +141,12 @@ export async function run(): Promise<void> {
 
       let candidates = state.hello.symbols
         .map((s) => s.symbol)
-        .filter((symbol) => !state.positions.has(symbol) && state.close(symbol) !== null)
+        .filter(
+          (symbol) =>
+            !state.positions.has(symbol) &&
+            state.close(symbol) !== null &&
+            barsSeen >= (cooldownUntil.get(symbol) ?? 0),
+        )
         .map((symbol) => ({ symbol, value: dipScore(symbol) }))
         .filter((c): c is { symbol: string; value: number } => c.value !== null)
         .sort((a, b) => b.value - a.value)
